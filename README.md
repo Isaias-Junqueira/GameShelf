@@ -1,0 +1,303 @@
+# GameShelf
+
+API REST para catálogo e gerenciamento de jogos e estúdios, desenvolvida com Java e Spring Boot.
+
+O projeto está sendo construído em etapas para praticar criação de APIs, arquitetura em camadas, persistência com PostgreSQL, validação, testes e documentação.
+
+## Status atual
+
+A primeira etapa foi concluída:
+
+- projeto Maven criado com Spring Boot;
+- Java 25 configurado;
+- Spring Boot 3.5.7;
+- Maven Wrapper incluído;
+- aplicação principal criada;
+- endpoint de verificação criado;
+- teste inicial do contexto configurado.
+
+Endpoint disponível:
+
+```text
+GET http://localhost:8080/api/health
+```
+
+Resposta esperada:
+
+```text
+GameShelf API is running!
+```
+
+### CRUD de estúdios
+
+O primeiro CRUD está disponível em `/api/studios`:
+
+```text
+POST   /api/studios
+GET    /api/studios
+GET    /api/studios/{id}
+PUT    /api/studios/{id}
+DELETE /api/studios/{id}
+```
+
+Exemplo de cadastro:
+
+```json
+{
+  "name": "Team Cherry",
+  "country": "Austrália"
+}
+```
+
+O CRUD de estúdios já está implementado. Os jogos e a interface gráfica serão desenvolvidos nas próximas etapas.
+
+## Tecnologias
+
+- Java 25
+- Spring Boot 3.5.7
+- Spring Web
+- Spring Data JPA
+- PostgreSQL
+- Bean Validation
+- Maven
+- JUnit e Spring Boot Test
+- Postman para testar a API
+
+## Pré-requisitos
+
+- JDK 25 instalado;
+- IntelliJ IDEA;
+- PostgreSQL, quando a etapa de persistência for iniciada;
+- Git, para versionamento.
+
+O Maven não precisa estar instalado globalmente. O projeto possui Maven Wrapper.
+
+Confirme o Java:
+
+```powershell
+java -version
+javac -version
+```
+
+## Como executar
+
+### Pelo IntelliJ IDEA
+
+1. Abra a pasta do projeto no IntelliJ.
+2. Confirme o JDK 25 em **File > Project Structure > Project SDK**.
+3. Aguarde o IntelliJ importar o `pom.xml`.
+4. Abra `src/main/java/com/gameshelf/GameshelfApplication.java`.
+5. Execute o método `main` pelo botão verde.
+6. Aguarde a mensagem de inicialização no console.
+
+### Pelo terminal
+
+No Windows:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Para iniciar a aplicação e abrir automaticamente o endpoint de saúde no navegador:
+
+```powershell
+.\scripts\run-dev.ps1
+```
+
+O script solicita a senha do PostgreSQL se `DB_PASSWORD` ainda não estiver definida, aguarda a aplicação responder e abre `http://localhost:8080/api/health`. Use `Ctrl+C` para encerrar a aplicação.
+
+Para executar os testes:
+
+```powershell
+.\mvnw.cmd test
+```
+
+Com a aplicação em execução, acesse `http://localhost:8080/api/health` no navegador ou faça requisições ao CRUD pelo Postman. O navegador é apropriado para os endpoints `GET`; para `POST`, `PUT` e `DELETE`, use Postman, Insomnia ou `curl`.
+
+## Estrutura atual
+
+```text
+src/
+├── main/
+│   ├── java/com/gameshelf/
+│   │   ├── GameshelfApplication.java
+│   │   └── controller/
+│   │       └── HealthController.java
+│   └── resources/
+│       └── application.properties
+└── test/
+    └── java/com/gameshelf/
+        └── GameshelfApplicationTests.java
+```
+
+`GameshelfApplication` inicia o Spring Boot. `HealthController` recebe `GET /api/health` e devolve uma resposta simples para confirmar que a aplicação está funcionando.
+
+## Interface gráfica
+
+O projeto atual é um **backend**, não uma aplicação HTML. O Spring Boot inicia um servidor HTTP e disponibiliza endpoints; ele não cria automaticamente uma tela gráfica.
+
+Neste momento, a API pode ser usada por:
+
+- navegador, para endpoints GET simples;
+- Postman;
+- outro frontend web;
+- aplicativo mobile ou desktop.
+
+Quando o CRUD estiver pronto, poderemos criar uma interface gráfica separada. As opções principais serão:
+
+1. **Frontend separado com React ou Angular**: melhor opção para uma interface moderna e desacoplada.
+2. **HTML, CSS e JavaScript simples**: opção mais direta para aprender o consumo da API.
+3. **Thymeleaf dentro do Spring Boot**: opção para renderizar páginas pelo próprio backend.
+
+A escolha do frontend será feita depois que os endpoints principais estiverem implementados. A API continuará sendo a camada responsável pelos dados e regras de negócio.
+
+## Funcionalidades planejadas
+
+### Estúdios
+
+- cadastrar estúdio;
+- listar estúdios;
+- buscar estúdio por ID;
+- atualizar estúdio;
+- excluir estúdio.
+
+### Jogos
+
+- cadastrar jogo;
+- listar jogos;
+- buscar jogo por ID;
+- atualizar jogo;
+- excluir jogo.
+
+### Relacionamentos e regras
+
+- um estúdio pode possuir vários jogos;
+- cada jogo pertence a um estúdio;
+- um jogo só pode ser associado a um estúdio existente;
+- dados inválidos devem ser rejeitados;
+- erros devem retornar respostas HTTP coerentes.
+
+### Evoluções
+
+- gêneros de jogos;
+- filtros e paginação;
+- tratamento global de exceções;
+- testes de regras e endpoints;
+- documentação da API;
+- interface gráfica.
+
+## Ordem de implementação
+
+O projeto será desenvolvido em etapas pequenas. Cada etapa deve ser executada, testada e revisada antes do início da próxima.
+
+### Etapa 1 — Inicialização
+
+- confirmar Java 25 e IntelliJ IDEA;
+- configurar o projeto Maven com Spring Boot;
+- executar `GameshelfApplication`;
+- confirmar que a aplicação inicia sem erros.
+
+### Etapa 2 — Primeiro endpoint
+
+- entender `GameshelfApplication`;
+- criar e testar `HealthController`;
+- validar `GET /api/health`.
+
+### Etapa 3 — Persistência
+
+- instalar e iniciar o PostgreSQL;
+- criar o banco `gameshelf`;
+- configurar as variáveis `DB_USERNAME` e `DB_PASSWORD`;
+- ativar a conexão com o banco;
+- confirmar que a aplicação inicia usando PostgreSQL.
+
+### Etapa 4 — CRUD de estúdios
+
+- criar a entidade `Studio`;
+- criar `StudioRepository`;
+- criar `StudioService`;
+- criar `StudioController`;
+- implementar cadastro, listagem, busca, atualização e exclusão;
+- testar os endpoints de estúdio.
+
+### Etapa 5 — Jogos e relacionamento
+
+- criar a entidade `Game`;
+- relacionar cada jogo a um `Studio`;
+- impedir associações com estúdios inexistentes;
+- criar o repository, service e controller de jogos;
+- implementar o CRUD de jogos.
+
+### Etapa 6 — Entrada e saída de dados
+
+- criar DTOs de requisição e resposta;
+- adicionar validação com Bean Validation;
+- evitar a exposição direta das entidades JPA;
+- revisar os códigos HTTP retornados.
+
+### Etapa 7 — Erros e qualidade
+
+- criar exceções específicas;
+- adicionar tratamento global com `@RestControllerAdvice`;
+- criar testes para regras de negócio;
+- criar testes para os endpoints principais.
+
+### Etapa 8 — Evolução do projeto
+
+- adicionar gêneros;
+- adicionar filtros e paginação;
+- documentar a API;
+- criar exemplos de requisições;
+- criar a interface gráfica;
+- preparar o README final para publicação no GitHub.
+
+## Banco de dados
+
+O driver do PostgreSQL está declarado no `pom.xml` e a conexão utiliza variáveis de ambiente para manter a senha fora do código.
+
+Quando o PostgreSQL for configurado, serão utilizadas variáveis de ambiente para evitar credenciais no código:
+
+```properties
+spring.datasource.url=jdbc:postgresql://localhost:5432/gameshelf
+spring.datasource.username=${DB_USERNAME}
+spring.datasource.password=${DB_PASSWORD}
+```
+
+No Windows, configure as variáveis antes de executar a aplicação:
+
+```powershell
+$env:DB_USERNAME = "postgres"
+$env:DB_PASSWORD = "sua senha do PostgreSQL"
+.\mvnw.cmd spring-boot:run
+```
+
+Não publique senhas, tokens ou outras credenciais no GitHub.
+
+## Gerar um projeto pelo Spring Initializr
+
+O projeto já foi gerado pelo Spring Initializr e não é necessário gerar outro agora. Para consultar ou criar uma nova base, acesse:
+
+<https://start.spring.io/>
+
+Configuração utilizada:
+
+- Project: Maven;
+- Language: Java;
+- Spring Boot: 3.5.7;
+- Group: `com.gameshelf`;
+- Artifact: `gameshelf`;
+- Packaging: Jar;
+- Java: 25.
+
+Dependências:
+
+- Spring Web;
+- Spring Data JPA;
+- PostgreSQL Driver;
+- Validation;
+- Spring Boot DevTools;
+- Spring Boot Starter Test.
+
+## Licença
+
+Projeto de estudo desenvolvido para aprendizado de Java, Spring Boot e construção de APIs REST.
