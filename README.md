@@ -6,15 +6,20 @@ O projeto está sendo construído em etapas para praticar criação de APIs, arq
 
 ## Status atual
 
-A primeira etapa foi concluída:
+O backend inicial e os CRUDs principais foram implementados:
 
 - projeto Maven criado com Spring Boot;
 - Java 25 configurado;
-- Spring Boot 3.5.7;
+- Spring Boot 4.1.1;
 - Maven Wrapper incluído;
 - aplicação principal criada;
 - endpoint de verificação criado;
-- teste inicial do contexto configurado.
+- CRUD de `Studio` e `Game`;
+- relacionamento `Game`–`Studio`;
+- validação com DTOs;
+- tratamento de erros com `ProblemDetail`;
+- login de demonstração com Spring Security, sessão HTTP e proteção CSRF;
+- testes automatizados de service e controller.
 
 Endpoint disponível:
 
@@ -28,9 +33,20 @@ Resposta esperada:
 GameShelf API is running!
 ```
 
-### CRUD de estúdios
+### Autenticacao para a demonstracao
 
-O primeiro CRUD está disponível em `/api/studios`:
+O usuario da demonstracao e `demo`. Ao iniciar pelo script, informe a senha
+do PostgreSQL e defina uma senha de demonstracao com pelo menos 12 caracteres.
+Ela fica somente na memoria do processo; nao a salve no codigo ou no Git.
+Todos os usuarios da demonstracao compartilham os mesmos estudios e jogos.
+
+Os endpoints `GET /api/auth/csrf`, `POST /api/auth/login` e
+`POST /api/auth/logout` gerenciam o token CSRF, a sessao e o logout. Os demais
+endpoints `/api/**` exigem uma sessao autenticada.
+
+### CRUD de estúdios e jogos
+
+Os endpoints de estudios estao disponiveis em `/api/studios`:
 
 ```text
 POST   /api/studios
@@ -49,12 +65,33 @@ Exemplo de cadastro:
 }
 ```
 
-O CRUD de estúdios já está implementado. Os jogos e a interface gráfica serão desenvolvidos nas próximas etapas.
+O backend de estúdios e jogos está implementado. A interface Angular será
+desenvolvida em um projeto frontend separado.
+
+O CRUD de jogos está disponível em `/api/games` e exige um `studioId` existente:
+
+```text
+POST   /api/games
+GET    /api/games
+GET    /api/games/{id}
+PUT    /api/games/{id}
+DELETE /api/games/{id}
+```
+
+Exemplo de cadastro:
+
+```json
+{
+  "title": "Hollow Knight",
+  "releaseYear": 2017,
+  "studioId": 1
+}
+```
 
 ## Tecnologias
 
 - Java 25
-- Spring Boot 3.5.7
+- Spring Boot 4.1.1
 - Spring Web
 - Spring Data JPA
 - PostgreSQL
@@ -98,13 +135,14 @@ No Windows:
 .\mvnw.cmd spring-boot:run
 ```
 
-Para iniciar a aplicação e abrir automaticamente o endpoint de saúde no navegador:
+Use o script para iniciar o servidor com as credenciais locais solicitadas:
 
 ```powershell
 .\scripts\run-dev.ps1
 ```
 
-O script solicita a senha do PostgreSQL se `DB_PASSWORD` ainda não estiver definida, aguarda a aplicação responder e abre `http://localhost:8080/api/health`. Use `Ctrl+C` para encerrar a aplicação.
+O script solicita a senha PostgreSQL e a senha da conta demo, se ainda nao
+estiverem definidas no processo. Use `Ctrl+C` para parar o servidor.
 
 Para executar os testes:
 
@@ -169,6 +207,9 @@ A escolha do frontend será feita depois que os endpoints principais estiverem i
 - atualizar jogo;
 - excluir jogo.
 
+O cadastro e a atualização de jogos verificam se o estúdio informado existe. Um
+estúdio inexistente gera `404 Not Found`.
+
 ### Relacionamentos e regras
 
 - um estúdio pode possuir vários jogos;
@@ -228,6 +269,8 @@ O projeto será desenvolvido em etapas pequenas. Cada etapa deve ser executada, 
 - criar o repository, service e controller de jogos;
 - implementar o CRUD de jogos.
 
+**Status:** concluída no backend.
+
 ### Etapa 6 — Entrada e saída de dados
 
 - criar DTOs de requisição e resposta;
@@ -235,12 +278,17 @@ O projeto será desenvolvido em etapas pequenas. Cada etapa deve ser executada, 
 - evitar a exposição direta das entidades JPA;
 - revisar os códigos HTTP retornados.
 
+**Status:** DTOs e validações aplicados a estúdios e jogos.
+
 ### Etapa 7 — Erros e qualidade
 
 - criar exceções específicas;
 - adicionar tratamento global com `@RestControllerAdvice`;
 - criar testes para regras de negócio;
 - criar testes para os endpoints principais.
+
+**Status:** `ProblemDetail` e testes unitários/HTTP implementados. Testes de
+integração com PostgreSQL continuam como uma etapa específica de ambiente.
 
 ### Etapa 8 — Evolução do projeto
 
@@ -273,6 +321,34 @@ $env:DB_PASSWORD = "sua senha do PostgreSQL"
 
 Não publique senhas, tokens ou outras credenciais no GitHub.
 
+Para validar a conexão local:
+
+```powershell
+Test-NetConnection localhost -Port 5432
+```
+
+O resultado `TcpTestSucceeded: True` confirma que o serviço está ouvindo. Crie
+o banco `gameshelf` no pgAdmin e configure `DB_USERNAME` e `DB_PASSWORD` apenas
+na sessão do terminal ou na configuração de execução do IntelliJ.
+
+## Testes automatizados
+
+Execute toda a suíte com:
+
+```powershell
+.\mvnw.cmd test
+```
+
+Os testes cobrem regras do `StudioService` e `GameService`, rotas HTTP do
+`StudioController`, validação de DTOs, respostas `ProblemDetail` e o contexto
+Spring. Os testes unitários não dependem da senha do PostgreSQL.
+
+## Respostas de erro
+
+Os erros usam `ProblemDetail`, com `type`, `title`, `status`, `detail` e
+`instance`. Erros de validação também possuem a propriedade `fields`, permitindo
+que o futuro frontend Angular destaque os campos inválidos.
+
 ## Gerar um projeto pelo Spring Initializr
 
 O projeto já foi gerado pelo Spring Initializr e não é necessário gerar outro agora. Para consultar ou criar uma nova base, acesse:
@@ -283,7 +359,7 @@ Configuração utilizada:
 
 - Project: Maven;
 - Language: Java;
-- Spring Boot: 3.5.7;
+- Spring Boot: 4.1.1;
 - Group: `com.gameshelf`;
 - Artifact: `gameshelf`;
 - Packaging: Jar;

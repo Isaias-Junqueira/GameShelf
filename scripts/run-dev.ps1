@@ -1,52 +1,43 @@
 $ErrorActionPreference = "Stop"
 
+$consoleOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::InputEncoding = $consoleOutputEncoding
+[Console]::OutputEncoding = $consoleOutputEncoding
+$OutputEncoding = $consoleOutputEncoding
+chcp 65001 | Out-Null
+
+$env:JDK_JAVA_OPTIONS = "-Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US"
+Set-Location $PSScriptRoot/..
+
 if ([string]::IsNullOrWhiteSpace($env:DB_USERNAME)) {
     $env:DB_USERNAME = "postgres"
 }
 
 if ([string]::IsNullOrWhiteSpace($env:DB_PASSWORD)) {
-    $env:DB_PASSWORD = Read-Host "Digite a senha do PostgreSQL"
+    $securePassword = Read-Host "Enter the PostgreSQL password" -AsSecureString
+    $env:DB_PASSWORD =
+        [System.Net.NetworkCredential]::new("", $securePassword).Password
 }
 
-$applicationUrl = "http://localhost:8080/api/health"
-$process = Start-Process `
-    -FilePath "cmd.exe" `
-    -ArgumentList "/c .\mvnw.cmd spring-boot:run" `
-    -NoNewWindow `
-    -PassThru
+if ([string]::IsNullOrWhiteSpace($env:GAMESHELF_DEMO_PASSWORD)) {
+    do {
+        $secureDemoPassword = Read-Host "Set the demo login password (at least 12 characters; username: demo)" -AsSecureString
+        if ($secureDemoPassword.Length -lt 12) {
+            Write-Host "The demo login password must contain at least 12 characters."
+        }
+    } while ($secureDemoPassword.Length -lt 12)
+
+    $env:GAMESHELF_DEMO_PASSWORD =
+        [System.Net.NetworkCredential]::new("", $secureDemoPassword).Password
+}
+
+Write-Host "Starting GameShelf at http://localhost:8080"
+Write-Host "Demo login username: demo"
+Write-Host "Press Ctrl+C to stop the application."
 
 try {
-    $ready = $false
-
-    for ($attempt = 1; $attempt -le 60; $attempt++) {
-        Start-Sleep -Seconds 1
-
-        if ($process.HasExited) {
-            throw "A aplicação encerrou antes de responder. Verifique o log do Maven."
-        }
-
-        try {
-            $response = Invoke-WebRequest -Uri $applicationUrl -UseBasicParsing -TimeoutSec 2
-            if ($response.StatusCode -eq 200) {
-                $ready = $true
-                break
-            }
-        } catch {
-            # O servidor ainda está iniciando.
-        }
-    }
-
-    if (-not $ready) {
-        throw "A aplicação não respondeu em até 60 segundos."
-    }
-
-    Start-Process $applicationUrl
-    Write-Host "GameShelf está disponível em $applicationUrl"
-    Write-Host "Pressione Ctrl+C para encerrar a aplicação."
-
-    Wait-Process -Id $process.Id
-} finally {
-    if (-not $process.HasExited) {
-        Stop-Process -Id $process.Id -Force
-    }
+    & .\mvnw.cmd spring-boot:run
+}
+finally {
+    Write-Host "GameShelf has stopped."
 }

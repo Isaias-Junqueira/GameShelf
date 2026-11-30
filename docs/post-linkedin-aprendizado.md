@@ -15,7 +15,7 @@ Na prática, aprendi que uma API não deve apenas funcionar quando recebe dados 
 - o método HTTP não é permitido;
 - ocorre uma falha inesperada no servidor.
 
-Para isso, criei um formato padronizado de resposta com timestamp, status HTTP, tipo do erro, mensagem, rota e erros específicos dos campos. Também mantive os detalhes internos protegidos: a API registra o erro inesperado no log, mas não devolve stack trace, SQL, senha ou informações da infraestrutura para o cliente.
+Para isso, adotei `ProblemDetail`, formato padronizado de detalhes de problemas HTTP, com status, tipo, título, detalhe, rota e erros específicos dos campos. Também mantive os detalhes internos protegidos: a API registra o erro inesperado no log, mas não devolve stack trace, SQL, senha ou informações da infraestrutura para o cliente.
 
 O que mais fez sentido para mim foi perceber a separação de responsabilidades:
 
@@ -30,7 +30,6 @@ Próximo passo: criar o CRUD de jogos e relacioná-lo aos estúdios existentes.
 O código principal desta etapa está em:
 
 ```text
-src\main\java\com\gameshelf\exception\ApiError.java
 src\main\java\com\gameshelf\exception\ApiExceptionHandler.java
 src\main\java\com\gameshelf\exception\StudioNotFoundException.java
 ```
@@ -42,20 +41,18 @@ Exemplo resumido:
 public class ApiExceptionHandler {
 
     @ExceptionHandler(StudioNotFoundException.class)
-    public ResponseEntity<ApiError> handleStudioNotFound(
+    public ResponseEntity<ProblemDetail> handleStudioNotFound(
             StudioNotFoundException exception,
             HttpServletRequest request
     ) {
-        ApiError error = new ApiError(
-                Instant.now(),
-                HttpStatus.NOT_FOUND.value(),
-                "Not Found",
-                exception.getMessage(),
-                request.getRequestURI(),
-                Map.of()
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                exception.getMessage()
         );
+        problem.setTitle("Studio not found");
+        problem.setInstance(URI.create(request.getRequestURI()));
 
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
     }
 }
 ```

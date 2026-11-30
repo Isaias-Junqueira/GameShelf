@@ -8,25 +8,8 @@ O arquivo responsável pelo tratamento centralizado é:
 src\main\java\com\gameshelf\exception\ApiExceptionHandler.java
 ```
 
-O formato comum das respostas fica em:
-
-```text
-src\main\java\com\gameshelf\exception\ApiError.java
-```
-
-```java
-public record ApiError(
-        Instant timestamp,
-        int status,
-        String error,
-        String message,
-        String path,
-        Map<String, String> fields
-) {
-}
-```
-
-`ApiError` é um DTO de resposta. Ele não é uma entidade do banco e não deve conter senha, token, stack trace ou detalhes internos do PostgreSQL.
+As respostas usam `ProblemDetail`, o formato padronizado de detalhes de problemas
+HTTP definido pela RFC 9457 e suportado pelo Spring.
 
 O handler é ativado por:
 
@@ -39,20 +22,21 @@ Cada método trata um tipo de exceção:
 
 ```java
 @ExceptionHandler(StudioNotFoundException.class)
-public ResponseEntity<ApiError> handleStudioNotFound(
+public ResponseEntity<ProblemDetail> handleStudioNotFound(
         StudioNotFoundException exception,
         HttpServletRequest request
 ) {
-    ApiError error = new ApiError(
-            Instant.now(),
-            HttpStatus.NOT_FOUND.value(),
-            "Not Found",
-            exception.getMessage(),
-            request.getRequestURI(),
-            Map.of()
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.NOT_FOUND,
+            exception.getMessage()
     );
+    problem.setTitle("Studio not found");
+    problem.setType(URI.create(
+            "https://gameshelf.dev/problems/studio-not-found"
+    ));
+    problem.setInstance(URI.create(request.getRequestURI()));
 
-    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
 }
 ```
 
@@ -62,7 +46,7 @@ O tratamento de validação coleta os erros dos campos:
 
 ```java
 @ExceptionHandler(MethodArgumentNotValidException.class)
-public ResponseEntity<ApiError> handleValidation(
+public ResponseEntity<ProblemDetail> handleValidation(
         MethodArgumentNotValidException exception,
         HttpServletRequest request
 ) {
@@ -77,16 +61,14 @@ public ResponseEntity<ApiError> handleValidation(
                     )
             );
 
-    ApiError error = new ApiError(
-            Instant.now(),
-            HttpStatus.BAD_REQUEST.value(),
-            "Validation Error",
-            "Invalid request data",
-            request.getRequestURI(),
-            fields
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_REQUEST,
+            "Invalid request data"
     );
+    problem.setTitle("Validation error");
+    problem.setProperty("fields", fields);
 
-    return ResponseEntity.badRequest().body(error);
+    return ResponseEntity.badRequest().body(problem);
 }
 ```
 
@@ -108,12 +90,11 @@ Para um estúdio inexistente:
 
 ```json
 {
-  "timestamp": "2026-11-16T15:00:00Z",
+  "type": "https://gameshelf.dev/problems/studio-not-found",
+  "title": "Studio not found",
   "status": 404,
-  "error": "Not Found",
-  "message": "Studio not found: 999",
-  "path": "/api/studios/999",
-  "fields": {}
+  "detail": "Studio not found: 999",
+  "instance": "/api/studios/999"
 }
 ```
 
@@ -121,13 +102,15 @@ Para dados inválidos:
 
 ```json
 {
-  "timestamp": "2026-11-16T15:00:00Z",
+  "type": "https://gameshelf.dev/problems/validation-error",
+  "title": "Validation error",
   "status": 400,
-  "error": "Validation Error",
-  "message": "Invalid request data",
-  "path": "/api/studios",
-  "fields": {
-    "name": "name is required"
+  "detail": "Invalid request data",
+  "instance": "/api/studios",
+  "properties": {
+    "fields": {
+      "name": "name is required"
+    }
   }
 }
 ```
@@ -136,7 +119,10 @@ Os timestamps acima são apenas exemplos. Não são credenciais nem dados reais 
 
 ## Alternativas
 
-`@RestControllerAdvice` com `@ExceptionHandler` é apropriado para o tamanho e o objetivo atual do GameShelf. `ProblemDetail`, padrão RFC 7807 disponível nas versões atuais do Spring, é uma boa evolução quando a API precisar seguir um formato padronizado entre vários serviços. `ResponseEntityExceptionHandler` ajuda a personalizar vários erros padrão do Spring. Spring Boot Actuator complementa health checks e métricas, mas não substitui esse tratamento de erros.
+`@RestControllerAdvice` com `@ExceptionHandler` é apropriado para o tamanho e o objetivo atual do GameShelf. `ProblemDetail` segue um formato padronizado entre serviços e facilita o consumo
+dos erros pelo Angular. `ResponseEntityExceptionHandler` pode ser usado no futuro
+para personalizar mais exceções padrão do Spring. Spring Boot Actuator complementa
+health checks e métricas, mas não substitui esse tratamento de erros.
 
 ## Testes manuais
 
