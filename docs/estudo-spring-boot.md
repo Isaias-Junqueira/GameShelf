@@ -1520,75 +1520,64 @@ Para persistir e sincronizar as horas entre dispositivos no futuro, seria
 necessario implementar o campo no backend e no banco. Isso e uma evolucao
 separada, nao necessaria para a funcionalidade atual da demonstracao.
 
-## Login de demonstracao — sessao unica
+## Cadastro, login e bibliotecas isoladas
 
-O GameShelf agora possui uma tela de login Angular e autenticacao de sessao no
-Spring Security. O objetivo e proteger a demonstracao local sem criar
-cadastro, usuarios no PostgreSQL ou bibliotecas separadas: existe apenas o
-usuario `demo` e todos os acessos autenticados continuam usando a mesma
-biblioteca compartilhada de estudios e jogos.
+O GameShelf oferece login e cadastro Angular apoiados por usuarios persistidos
+no PostgreSQL. Cada conta possui sua propria biblioteca de jogos e estudios.
+O cadastro aceita nome de usuario de 3 a 30 caracteres (`A-Z`, `a-z`, numeros,
+`_` e `-`) e senha de 12 a 72 caracteres. Nomes de usuario sao armazenados em
+minusculas. A senha original nunca e persistida; Spring Security usa
+`Pbkdf2PasswordEncoder` para armazenar o hash. O cadastro autentica a conta
+automaticamente apos cria-la.
 
-### Como iniciar depois da autenticacao
+### Iniciar os dois projetos
 
-No **IntelliJ**, inicie o servico PostgreSQL se necessario e execute:
+No **IntelliJ**, inicie o PostgreSQL se necessario e rode:
 
 ```powershell
 .\scripts\run-dev.ps1
 ```
 
-O script solicita a senha PostgreSQL e, em seguida, a senha da conta demo.
-Escolha uma senha com pelo menos 12 caracteres e use essa mesma senha quando
-reiniciar o backend durante a demonstracao. O usuario e sempre `demo`.
-O script guarda as senhas somente nas variaveis de ambiente do processo atual;
-elas nao devem ser copiadas para o codigo, README ou Git.
-
-No **VS Code**, inicie o frontend:
+O script solicita a senha do PostgreSQL e uma senha da conta `demo` (12 a 72
+caracteres). A senha demo e aplicada a essa conta a cada inicializacao; nao a
+coloque no codigo ou no Git. No **VS Code**, inicie o Angular:
 
 ```powershell
 npm start
 ```
 
-Abra `http://localhost:4200`, preencha `demo` e a senha escolhida para a
-execucao do backend. O botao **Sign out** encerra a sessao.
+Abra `http://localhost:4200`, escolha **Create account** para criar uma conta
+ou **Sign in** para entrar. O botao **Sign out** encerra a sessao.
 
-### O que acontece tecnicamente
+### Fluxo de autenticacao e isolamento
 
-1. Angular pede um token CSRF e verifica a sessao existente no endpoint
+1. Angular solicita o token CSRF e verifica uma sessao existente em
    `/api/auth/me`.
-2. Sem sessao, a rota protegida redireciona para `/login`.
-3. O formulario envia usuario e senha a `POST /api/auth/login`, junto com
-   cookie de sessao e token CSRF.
-4. Spring Security compara a senha com o hash PBKDF2 guardado apenas em
-   memoria para esta conta demo. A senha original nao e gravada no banco.
-5. Se correta, o backend cria uma sessao HTTP e Angular guarda apenas o
-   usuario autenticado no estado em memoria. O cookie da sessao e HttpOnly;
-   Angular nao le nem armazena a credencial.
-6. O interceptor Angular envia o cookie nas chamadas para a API e adiciona o
-   token CSRF nas operacoes que alteram dados.
-7. Spring Security exige autenticacao em `/api/**` (com excecao dos endpoints
-   publicos de login, CSRF e health). `POST /api/auth/logout` encerra a
-   sessao.
+2. O cadastro envia usuario e senha para `POST /api/auth/register`; o login
+   usa `POST /api/auth/login`. Ambos exigem token CSRF e geram sessao HTTP.
+3. Spring Security compara a senha recebida com o hash PBKDF2 persistido. O
+   frontend guarda apenas o usuario autenticado em memoria; o cookie da sessao
+   e HttpOnly.
+4. O interceptor Angular envia o cookie da sessao e inclui CSRF em requisicoes
+   de escrita. `POST /api/auth/logout` encerra a sessao.
+5. Os controllers passam o usuario autenticado aos services. Consultas e
+   alteracoes filtram por proprietario, inclusive ao associar um jogo a um
+   estudio. Um usuario nao pode consultar nem vincular recursos de outra conta.
+6. Nome de usuario duplicado retorna `409 Conflict` como `ProblemDetail`;
+   dados invalidos retornam `400`.
 
-O backend e o limite de seguranca: esconder paginas ou adicionar um Angular
-route guard, sozinho, nao protegeria os dados. CORS permite credenciais apenas
-para `http://localhost:4200` no ambiente atual. O endpoint `/api/health`
-continua publico para diagnostico.
+No primeiro inicio apos a mudanca, Hibernate cria a tabela de usuarios e as
+colunas de proprietario. O bootstrap cria ou atualiza a conta `demo` e atribui
+a ela os registros antigos de `studios` e `games` cujo `owner_id` ainda esteja
+nulo. Esse backfill preserva os dados existentes; novos cadastros nao recebem
+os jogos/estudios da conta demo.
 
-### Limites desta conta demo
+O backend e o limite de seguranca: guards Angular melhoram a navegacao, mas
+nao substituem autorizacao no servidor. CORS continua limitado a
+`http://localhost:4200` no ambiente local. Antes de publicar o servico,
+configure HTTPS, protecao contra tentativas automatizadas e gestao de segredos
+apropriada para producao.
 
-- Nao existe cadastro publico, troca de senha ou recuperacao de conta.
-- A conta e carregada em memoria a cada inicializacao; reiniciar o backend
-  encerra as sessoes ativas e exige informar novamente a senha demo.
-- Todos que entrarem com as credenciais compartilham os mesmos estudios e
-  jogos. Ainda nao ha dados por usuario.
-- A senha deve ser diferente da senha PostgreSQL. Ela nao e persistida e nao
-  pode ser recuperada depois que o processo termina.
-- Esta configuracao e adequada para uma demonstracao local, nao e uma
-  implantacao publica multiusuario. Publicar exigiria, entre outras coisas,
-  HTTPS, gestao segura e persistente de usuarios/segredos, limitacao de
-  tentativas e politicas operacionais adequadas.
-
-Os testes Spring verificam que a API rejeita requisicoes anonimas, que login
-valido cria sessao, que credenciais incorretas recebem `401` e que uma
-operacao de escrita sem token CSRF e rejeitada. O Angular compila com a rota
-de login, guardas, interceptor de cookie/CSRF e botao de logout.
+Os testes Spring verificam a protecao dos endpoints, sessao, CSRF, e a
+normalizacao do usuario/hash de senha no cadastro. `npm run build` valida a
+interface Angular com as rotas e formularios de login/cadastro.

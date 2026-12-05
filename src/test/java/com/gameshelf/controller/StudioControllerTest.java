@@ -42,21 +42,23 @@ class StudioControllerTest {
 
     @Test
     void listsStudios() throws Exception {
-        when(service.findAll()).thenReturn(List.of(
+        when(service.findAll("demo")).thenReturn(List.of(
                 new StudioResponse(1L, "Nintendo", "Japan")
         ));
 
-        mockMvc.perform(get("/api/studios"))
+        mockMvc.perform(get("/api/studios").principal(() -> "demo"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").value("Nintendo"));
     }
 
     @Test
     void createsStudio() throws Exception {
-        when(service.create(org.mockito.ArgumentMatchers.any()))
+        when(service.create(org.mockito.ArgumentMatchers.eq("demo"),
+                org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new StudioResponse(1L, "Nintendo", "Japan"));
 
         mockMvc.perform(post("/api/studios")
+                .principal(() -> "demo")
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {"name":"Nintendo","country":"Japan"}
@@ -69,10 +71,10 @@ class StudioControllerTest {
 
     @Test
     void returnsProblemDetailForMissingStudio() throws Exception {
-        when(service.findById(99L))
+        when(service.findById("demo", 99L))
                 .thenThrow(new StudioNotFoundException(99L));
 
-        mockMvc.perform(get("/api/studios/99"))
+        mockMvc.perform(get("/api/studios/99").principal(() -> "demo"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Studio not found"))
                 .andExpect(jsonPath("$.status").value(404))
@@ -83,6 +85,7 @@ class StudioControllerTest {
     @Test
     void rejectsInvalidStudioRequest() throws Exception {
         mockMvc.perform(post("/api/studios")
+                        .principal(() -> "demo")
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {"name":"","country":""}
@@ -95,11 +98,13 @@ class StudioControllerTest {
 
     @Test
     void updatesStudio() throws Exception {
-        when(service.update(org.mockito.ArgumentMatchers.eq(1L),
+        when(service.update(org.mockito.ArgumentMatchers.eq("demo"),
+                org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new StudioResponse(1L, "Nintendo Updated", "Japan"));
 
         mockMvc.perform(put("/api/studios/1")
+                .principal(() -> "demo")
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {"name":"Nintendo Updated","country":"Japan"}
@@ -110,7 +115,7 @@ class StudioControllerTest {
 
     @Test
     void deletesStudio() throws Exception {
-        mockMvc.perform(delete("/api/studios/1"))
+        mockMvc.perform(delete("/api/studios/1").principal(() -> "demo"))
                 .andExpect(status().isNoContent());
     }
 }

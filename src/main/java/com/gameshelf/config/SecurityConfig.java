@@ -1,9 +1,11 @@
 package com.gameshelf.config;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import java.util.Locale;
+import com.gameshelf.repository.AppUserRepository;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -12,7 +14,6 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
@@ -39,6 +40,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/csrf",
                                 "/api/auth/login",
+                                "/api/auth/register",
                                 "/api/health"
                         ).permitAll()
                         .requestMatchers("/api/**").authenticated()
@@ -60,21 +62,15 @@ public class SecurityConfig {
     }
 
     @Bean
-    UserDetailsService demoUserDetailsService(
-            PasswordEncoder passwordEncoder,
-            @Value("${gameshelf.demo.password}") String demoPassword
+    UserDetailsService userDetailsService(
+            AppUserRepository userRepository
     ) {
-        if (demoPassword.length() < 12) {
-            throw new IllegalStateException(
-                    "GAMESHELF_DEMO_PASSWORD must contain at least 12 characters");
-        }
-
-        return new InMemoryUserDetailsManager(
-                User.withUsername("demo")
-                        .password(passwordEncoder.encode(demoPassword))
+        return username -> userRepository.findByUsername(username.toLowerCase(Locale.ROOT))
+                .map(user -> User.withUsername(user.getUsername())
+                        .password(user.getPasswordHash())
                         .roles("USER")
-                        .build()
-        );
+                        .build())
+                .orElseThrow(() -> new UsernameNotFoundException(username));
     }
 
     @Bean

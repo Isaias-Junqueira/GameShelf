@@ -28,13 +28,18 @@ public class Game {
     @JoinColumn(name = "studio_id", nullable = false)
     private Studio studio;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id")
+    private AppUser owner;
+
     protected Game() {
     }
 
-    public Game(String title, Integer releaseYear, Studio studio) {
+    public Game(String title, Integer releaseYear, Studio studio, AppUser owner) {
         this.title = title;
         this.releaseYear = releaseYear;
         this.studio = studio;
+        this.owner = owner;
     }
 
     public Long getId() {

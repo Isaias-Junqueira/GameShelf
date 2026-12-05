@@ -3,7 +3,9 @@ package com.gameshelf.controller;
 import com.gameshelf.dto.AuthenticatedUser;
 import com.gameshelf.dto.CsrfTokenResponse;
 import com.gameshelf.dto.LoginRequest;
+import com.gameshelf.dto.RegisterRequest;
 import com.gameshelf.exception.InvalidCredentialsException;
+import com.gameshelf.service.RegistrationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -28,15 +30,18 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final RegistrationService registrationService;
     private final SecurityContextLogoutHandler logoutHandler =
             new SecurityContextLogoutHandler();
 
     public AuthController(
             AuthenticationManager authenticationManager,
-            SecurityContextRepository securityContextRepository
+            SecurityContextRepository securityContextRepository,
+            RegistrationService registrationService
     ) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.registrationService = registrationService;
     }
 
     @GetMapping("/csrf")
@@ -53,12 +58,41 @@ public class AuthController {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
+        return authenticate(
+                request.username(),
+                request.password(),
+                httpRequest,
+                httpResponse
+        );
+    }
+
+    @PostMapping("/register")
+    public AuthenticatedUser register(
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        registrationService.register(request);
+        return authenticate(
+                request.username(),
+                request.password(),
+                httpRequest,
+                httpResponse
+        );
+    }
+
+    private AuthenticatedUser authenticate(
+            String username,
+            String password,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(
-                            request.username(),
-                            request.password()
+                            username,
+                            password
                     )
             );
         } catch (AuthenticationException exception) {

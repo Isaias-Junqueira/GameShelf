@@ -21,18 +21,18 @@ if ([string]::IsNullOrWhiteSpace($env:DB_PASSWORD)) {
 
 if ([string]::IsNullOrWhiteSpace($env:GAMESHELF_DEMO_PASSWORD)) {
     do {
-        $secureDemoPassword = Read-Host "Set the demo login password (at least 12 characters; username: demo)" -AsSecureString
-        if ($secureDemoPassword.Length -lt 12) {
-            Write-Host "The demo login password must contain at least 12 characters."
+        $secureDemoPassword = Read-Host "Set the demo account password (12 to 72 characters; username: demo)" -AsSecureString
+        if ($secureDemoPassword.Length -lt 12 -or $secureDemoPassword.Length -gt 72) {
+            Write-Host "The demo account password must contain between 12 and 72 characters."
         }
-    } while ($secureDemoPassword.Length -lt 12)
+    } while ($secureDemoPassword.Length -lt 12 -or $secureDemoPassword.Length -gt 72)
 
     $env:GAMESHELF_DEMO_PASSWORD =
         [System.Net.NetworkCredential]::new("", $secureDemoPassword).Password
 }
 
 Write-Host "Starting GameShelf at http://localhost:8080"
-Write-Host "Demo login username: demo"
+Write-Host "Demo account username: demo"
 Write-Host "Press Ctrl+C to stop the application."
 
 try {

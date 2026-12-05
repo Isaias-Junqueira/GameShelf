@@ -5,6 +5,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -21,12 +24,17 @@ public class Studio {
     @Column(nullable = false, length = 80)
     private String country;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id")
+    private AppUser owner;
+
     protected Studio() {
     }
 
-    public Studio(String name, String country) {
+    public Studio(String name, String country, AppUser owner) {
         this.name = name;
         this.country = country;
+        this.owner = owner;
     }
 
     public Long getId() {
@@ -39,6 +47,10 @@ public class Studio {
 
     public String getCountry() {
         return country;
+    }
+
+    public AppUser getOwner() {
+        return owner;
     }
 
     public void update(String name, String country) {

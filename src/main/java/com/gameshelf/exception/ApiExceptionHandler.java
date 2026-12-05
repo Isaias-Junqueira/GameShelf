@@ -40,6 +40,20 @@ public class ApiExceptionHandler {
         );
     }
 
+    @ExceptionHandler(UsernameAlreadyExistsException.class)
+    public ResponseEntity<ProblemDetail> handleUsernameAlreadyExists(
+            UsernameAlreadyExistsException exception,
+            HttpServletRequest request
+    ) {
+        return response(
+                HttpStatus.CONFLICT,
+                "Username already registered",
+                exception.getMessage(),
+                "username-already-registered",
+                request
+        );
+    }
+
     @ExceptionHandler(StudioNotFoundException.class)
     public ResponseEntity<ProblemDetail> handleStudioNotFound(
             StudioNotFoundException exception,

@@ -18,7 +18,8 @@ O backend inicial e os CRUDs principais foram implementados:
 - relacionamento `Game`–`Studio`;
 - validação com DTOs;
 - tratamento de erros com `ProblemDetail`;
-- login de demonstração com Spring Security, sessão HTTP e proteção CSRF;
+- cadastro e login com Spring Security, sessão HTTP e proteção CSRF;
+- biblioteca de jogos e estúdios isolada por conta;
 - testes automatizados de service e controller.
 
 Endpoint disponível:
@@ -35,14 +36,20 @@ GameShelf API is running!
 
 ### Autenticacao para a demonstracao
 
-O usuario da demonstracao e `demo`. Ao iniciar pelo script, informe a senha
-do PostgreSQL e defina uma senha de demonstracao com pelo menos 12 caracteres.
-Ela fica somente na memoria do processo; nao a salve no codigo ou no Git.
-Todos os usuarios da demonstracao compartilham os mesmos estudios e jogos.
+Crie uma conta pela aba **Create account** no Angular. Nomes de usuario aceitam
+3–30 letras, numeros, `_` e `-`; senhas devem ter 12–72 caracteres. A senha e
+armazenada como hash PBKDF2, e cada conta acessa somente seus proprios jogos e
+estudios. O registro autentica a conta automaticamente.
 
-Os endpoints `GET /api/auth/csrf`, `POST /api/auth/login` e
-`POST /api/auth/logout` gerenciam o token CSRF, a sessao e o logout. Os demais
-endpoints `/api/**` exigem uma sessao autenticada.
+A conta `demo` continua disponivel. Ao iniciar pelo script, informe a senha do
+PostgreSQL e defina uma senha demo com pelo menos 12 caracteres. Ela fica
+somente na memoria do processo e atualiza a senha da conta demo no banco a cada
+inicializacao. Registros existentes sem proprietario sao atribuidos a `demo`
+durante o bootstrap; nao salve senhas no codigo ou no Git.
+
+Os endpoints `GET /api/auth/csrf`, `POST /api/auth/register`,
+`POST /api/auth/login` e `POST /api/auth/logout` gerenciam o CSRF, o cadastro,
+a sessao e o logout. Os demais endpoints `/api/**` exigem uma sessao autenticada.
 
 ### CRUD de estúdios e jogos
 

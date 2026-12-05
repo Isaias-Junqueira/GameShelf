@@ -38,11 +38,12 @@ class GameControllerTest {
 
     @Test
     void createsGame() throws Exception {
-        when(service.create(any())).thenReturn(
+        when(service.create(org.mockito.ArgumentMatchers.eq("demo"), any())).thenReturn(
                 new GameResponse(1L, "Hollow Knight", 2017, 2L, "Team Cherry")
         );
 
         mockMvc.perform(post("/api/games")
+                .principal(() -> "demo")
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {"title":"Hollow Knight","releaseYear":2017,"studioId":2}
@@ -54,9 +55,11 @@ class GameControllerTest {
 
     @Test
     void rejectsGameForMissingStudio() throws Exception {
-        when(service.create(any())).thenThrow(new StudioNotFoundException(99L));
+        when(service.create(org.mockito.ArgumentMatchers.eq("demo"), any()))
+                .thenThrow(new StudioNotFoundException(99L));
 
         mockMvc.perform(post("/api/games")
+                        .principal(() -> "demo")
                         .contentType(APPLICATION_JSON)
                         .content("""
                                 {"title":"Hollow Knight","releaseYear":2017,"studioId":99}

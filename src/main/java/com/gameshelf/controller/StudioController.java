@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import java.security.Principal;
 
 import java.util.List;
 
@@ -29,28 +30,35 @@ public class StudioController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public StudioResponse create(@Valid @RequestBody StudioRequest request) {
-        return service.create(request);
+    public StudioResponse create(
+            @Valid @RequestBody StudioRequest request,
+            Principal principal
+    ) {
+        return service.create(principal.getName(), request);
     }
 
     @GetMapping
-    public List<StudioResponse> findAll() {
-        return service.findAll();
+    public List<StudioResponse> findAll(Principal principal) {
+        return service.findAll(principal.getName());
     }
 
     @GetMapping("/{id}")
-    public StudioResponse findById(@PathVariable Long id) {
-        return service.findById(id);
+    public StudioResponse findById(@PathVariable Long id, Principal principal) {
+        return service.findById(principal.getName(), id);
     }
 
     @PutMapping("/{id}")
-    public StudioResponse update(@PathVariable Long id, @Valid @RequestBody StudioRequest request) {
-        return service.update(id, request);
+    public StudioResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody StudioRequest request,
+            Principal principal
+    ) {
+        return service.update(principal.getName(), id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        service.delete(id);
+    public void delete(@PathVariable Long id, Principal principal) {
+        service.delete(principal.getName(), id);
     }
 }

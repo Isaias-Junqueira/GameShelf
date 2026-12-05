@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/games")
@@ -29,31 +30,35 @@ public class GameController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public GameResponse create(@Valid @RequestBody GameRequest request) {
-        return service.create(request);
+    public GameResponse create(
+            @Valid @RequestBody GameRequest request,
+            Principal principal
+    ) {
+        return service.create(principal.getName(), request);
     }
 
     @GetMapping
-    public List<GameResponse> findAll() {
-        return service.findAll();
+    public List<GameResponse> findAll(Principal principal) {
+        return service.findAll(principal.getName());
     }
 
     @GetMapping("/{id}")
-    public GameResponse findById(@PathVariable Long id) {
-        return service.findById(id);
+    public GameResponse findById(@PathVariable Long id, Principal principal) {
+        return service.findById(principal.getName(), id);
     }
 
     @PutMapping("/{id}")
     public GameResponse update(
             @PathVariable Long id,
-            @Valid @RequestBody GameRequest request
+            @Valid @RequestBody GameRequest request,
+            Principal principal
     ) {
-        return service.update(id, request);
+        return service.update(principal.getName(), id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        service.delete(id);
+    public void delete(@PathVariable Long id, Principal principal) {
+        service.delete(principal.getName(), id);
     }
 }
