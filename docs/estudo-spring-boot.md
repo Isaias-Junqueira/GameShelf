@@ -1520,19 +1520,40 @@ Para persistir e sincronizar as horas entre dispositivos no futuro, seria
 necessario implementar o campo no backend e no banco. Isso e uma evolucao
 separada, nao necessaria para a funcionalidade atual da demonstracao.
 
-## Cadastro, login e bibliotecas isoladas
+## Cadastro, confirmacao de e-mail e bibliotecas isoladas
 
-O GameShelf oferece login e cadastro Angular apoiados por usuarios persistidos
-no PostgreSQL. Cada conta possui sua propria biblioteca de jogos e estudios.
-O cadastro aceita nome de usuario de 3 a 30 caracteres (`A-Z`, `a-z`, numeros,
-`_` e `-`) e senha de 12 a 72 caracteres. Nomes de usuario sao armazenados em
-minusculas. A senha original nunca e persistida; Spring Security usa
-`Pbkdf2PasswordEncoder` para armazenar o hash. O cadastro autentica a conta
-automaticamente apos cria-la.
+O cadastro pede nome de usuario, e-mail e senha. Username e e-mail sao
+normalizados para minusculas; username aceita de 3 a 30 caracteres (`A-Z`,
+`a-z`, numeros, `_` e `-`), e a senha aceita de 12 a 72. A senha original
+nunca e persistida: Spring Security usa `Pbkdf2PasswordEncoder`.
+
+Uma conta nova comeca pendente e nao cria sessao. O backend gera um token
+aleatorio de uso unico, guarda somente seu SHA-256 e envia por e-mail um link
+valido por 24 horas. O frontend apresenta uma confirmacao explicita antes de
+enviar o token ao backend (evita confirmar apenas por abrir o link). Depois da
+validacao, o token e eliminado, a conta e ativada e a pessoa pode entrar. O
+reenvio nao revela se um e-mail existe e tem intervalo minimo de um minuto por
+conta. A tentativa de login com senha correta mas e-mail pendente retorna
+`403`; senha incorreta continua retornando `401`.
+
+Cada conta possui sua propria biblioteca de jogos e estudios. As contas
+anteriores que nao tinham e-mail ficam pendentes, sem apagar usuario ou dados.
+Elas podem acessar `/recover-account`, informar username, senha atual e e-mail,
+e confirmar o link recebido para manter a mesma biblioteca. A conta `demo` e
+confirmada pelo bootstrap e continua usando a senha definida no script.
 
 ### Iniciar os dois projetos
 
-No **IntelliJ**, inicie o PostgreSQL se necessario e rode:
+No **IntelliJ**, inicie o PostgreSQL se necessario. Em outro terminal do
+projeto backend, inicie o servidor local de e-mail de desenvolvimento:
+
+```powershell
+docker compose up -d mailpit
+```
+
+O Mailpit escuta SMTP em `localhost:1025` e mostra as mensagens em
+`http://localhost:8025`; ele nao envia e-mails externos. Depois, rode no
+IntelliJ:
 
 ```powershell
 .\scripts\run-dev.ps1
@@ -1546,31 +1567,60 @@ coloque no codigo ou no Git. No **VS Code**, inicie o Angular:
 npm start
 ```
 
-Abra `http://localhost:4200`, escolha **Create account** para criar uma conta
-ou **Sign in** para entrar. O botao **Sign out** encerra a sessao.
+Abra `http://localhost:4200`, escolha **Create account**, preencha username,
+e-mail e senha, e clique no link na caixa de entrada do Mailpit. Na tela de
+confirmacao, pressione **Confirm email address** e entao entre em **Sign in**.
+O botao **Sign out** encerra a sessao.
+
+Para usar um provedor SMTP real, defina as variaveis de ambiente do processo do
+backend: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
+`MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`, `MAIL_FROM` e
+`GAMESHELF_FRONTEND_URL`. Nao adicione credenciais ao codigo, Angular ou Git.
+Se o SMTP estiver indisponivel, o cadastro retorna `503` e a transacao nao
+mantem uma conta criada sem que a mensagem tenha sido enviada.
 
 ### Fluxo de autenticacao e isolamento
 
 1. Angular solicita o token CSRF e verifica uma sessao existente em
    `/api/auth/me`.
-2. O cadastro envia usuario e senha para `POST /api/auth/register`; o login
-   usa `POST /api/auth/login`. Ambos exigem token CSRF e geram sessao HTTP.
-3. Spring Security compara a senha recebida com o hash PBKDF2 persistido. O
-   frontend guarda apenas o usuario autenticado em memoria; o cookie da sessao
-   e HttpOnly.
-4. O interceptor Angular envia o cookie da sessao e inclui CSRF em requisicoes
+2. Cadastro envia username, e-mail e senha a `POST /api/auth/register`. O
+   backend armazena o usuario pendente, token hash/expiracao e envia a mensagem
+   por SMTP. A senha nao autentica essa sessao antes da verificacao.
+3. O link leva a `/verify-email?token=...`. A pagina nao confirma
+   automaticamente: a pessoa clica no botao, e Angular envia o token a
+   `POST /api/auth/verify-email`. O backend procura o hash, exige que nao tenha
+   expirado, confirma o usuario e remove o token.
+4. `POST /api/auth/verification/resend` permite pedir outro link. A resposta e
+   generica para nao confirmar se um e-mail esta cadastrado; o cooldown e
+   controlado no backend. `POST /api/auth/legacy-email` permite associar e
+   confirmar e-mail em contas antigas mediante username e senha atuais, sem
+   perder o proprietario dos jogos/estudios.
+5. Login envia usuario/senha a `POST /api/auth/login`. Spring Security valida
+   primeiro a senha PBKDF2; somente depois o backend verifica o estado do
+   e-mail e cria a sessao HTTP. O frontend guarda o usuario em memoria e o
+   cookie da sessao e HttpOnly.
+6. O interceptor Angular envia o cookie da sessao e inclui CSRF em requisicoes
    de escrita. `POST /api/auth/logout` encerra a sessao.
-5. Os controllers passam o usuario autenticado aos services. Consultas e
+7. Os controllers passam o usuario autenticado aos services. Consultas e
    alteracoes filtram por proprietario, inclusive ao associar um jogo a um
    estudio. Um usuario nao pode consultar nem vincular recursos de outra conta.
-6. Nome de usuario duplicado retorna `409 Conflict` como `ProblemDetail`;
+8. Username ou e-mail duplicado retorna `409 Conflict` como `ProblemDetail`;
    dados invalidos retornam `400`.
 
-No primeiro inicio apos a mudanca, Hibernate cria a tabela de usuarios e as
-colunas de proprietario. O bootstrap cria ou atualiza a conta `demo` e atribui
-a ela os registros antigos de `studios` e `games` cujo `owner_id` ainda esteja
-nulo. Esse backfill preserva os dados existentes; novos cadastros nao recebem
-os jogos/estudios da conta demo.
+No primeiro inicio apos a mudanca, Hibernate cria a tabela de tokens e as
+colunas de e-mail/estado de verificacao. Contas antigas sem email permanecem
+com o estado pendente ate completarem `/recover-account`; nenhum dado da
+biblioteca e removido. O bootstrap confirma a conta `demo` e atribui a ela os
+registros antigos de `studios` e `games` cujo `owner_id` ainda esteja nulo.
+
+### Servico de e-mail local e configuracao SMTP
+
+`compose.yaml` inicia Mailpit somente em loopback, com SMTP em `1025` e painel
+em `8025`. A aplicacao usa esses valores por padrao. Para trocar de provedor,
+defina `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
+`MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`, `MAIL_FROM` e `GAMESHELF_FRONTEND_URL`
+no ambiente do backend. O ultimo deve apontar para a origem Angular que deve
+receber o link. Nunca exponha senha SMTP no Angular ou no repositorio.
 
 O backend e o limite de seguranca: guards Angular melhoram a navegacao, mas
 nao substituem autorizacao no servidor. CORS continua limitado a
@@ -1579,5 +1629,6 @@ configure HTTPS, protecao contra tentativas automatizadas e gestao de segredos
 apropriada para producao.
 
 Os testes Spring verificam a protecao dos endpoints, sessao, CSRF, e a
-normalizacao do usuario/hash de senha no cadastro. `npm run build` valida a
-interface Angular com as rotas e formularios de login/cadastro.
+normalizacao do usuario/hash de senha no cadastro, a confirmacao do token e o
+fluxo de contas antigas. `npm run build` e `npm test -- --watch=false` validam
+a interface Angular com login, cadastro, reenvio e confirmacao.

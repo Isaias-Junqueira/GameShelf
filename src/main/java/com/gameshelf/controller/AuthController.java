@@ -2,13 +2,21 @@ package com.gameshelf.controller;
 
 import com.gameshelf.dto.AuthenticatedUser;
 import com.gameshelf.dto.CsrfTokenResponse;
+import com.gameshelf.dto.EmailVerificationRequest;
+import com.gameshelf.dto.LegacyEmailRequest;
 import com.gameshelf.dto.LoginRequest;
 import com.gameshelf.dto.RegisterRequest;
+import com.gameshelf.dto.ResendVerificationRequest;
+import com.gameshelf.entity.AppUser;
+import com.gameshelf.exception.EmailNotVerifiedException;
 import com.gameshelf.exception.InvalidCredentialsException;
+import com.gameshelf.repository.AppUserRepository;
+import com.gameshelf.service.EmailVerificationService;
 import com.gameshelf.service.RegistrationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -31,17 +39,23 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
     private final RegistrationService registrationService;
+    private final EmailVerificationService emailVerificationService;
+    private final AppUserRepository userRepository;
     private final SecurityContextLogoutHandler logoutHandler =
             new SecurityContextLogoutHandler();
 
     public AuthController(
             AuthenticationManager authenticationManager,
             SecurityContextRepository securityContextRepository,
-            RegistrationService registrationService
+            RegistrationService registrationService,
+            EmailVerificationService emailVerificationService,
+            AppUserRepository userRepository
     ) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.registrationService = registrationService;
+        this.emailVerificationService = emailVerificationService;
+        this.userRepository = userRepository;
     }
 
     @GetMapping("/csrf")
@@ -67,18 +81,39 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public AuthenticatedUser register(
-            @Valid @RequestBody RegisterRequest request,
-            HttpServletRequest httpRequest,
-            HttpServletResponse httpResponse
+    public ResponseEntity<Void> register(
+            @Valid @RequestBody RegisterRequest request
     ) {
         registrationService.register(request);
-        return authenticate(
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<Void> verifyEmail(
+            @Valid @RequestBody EmailVerificationRequest request
+    ) {
+        emailVerificationService.verify(request.token());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/verification/resend")
+    public ResponseEntity<Void> resendVerification(
+            @Valid @RequestBody ResendVerificationRequest request
+    ) {
+        emailVerificationService.resend(request.email());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/legacy-email")
+    public ResponseEntity<Void> addEmailToLegacyAccount(
+            @Valid @RequestBody LegacyEmailRequest request
+    ) {
+        emailVerificationService.beginLegacyEmailVerification(
                 request.username(),
                 request.password(),
-                httpRequest,
-                httpResponse
+                request.email()
         );
+        return ResponseEntity.accepted().build();
     }
 
     private AuthenticatedUser authenticate(
@@ -97,6 +132,12 @@ public class AuthController {
             );
         } catch (AuthenticationException exception) {
             throw new InvalidCredentialsException();
+        }
+
+        AppUser user = userRepository.findByUsername(authentication.getName())
+                .orElseThrow(InvalidCredentialsException::new);
+        if (!user.isEmailVerified()) {
+            throw new EmailNotVerifiedException();
         }
 
         if (httpRequest.getSession(false) != null) {

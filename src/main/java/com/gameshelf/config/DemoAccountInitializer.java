@@ -50,6 +50,7 @@ public class DemoAccountInitializer implements ApplicationRunner {
             AppUser demoUser = userRepository.findByUsername("demo")
                     .orElseGet(() -> new AppUser("demo", ""));
             demoUser.updatePasswordHash(passwordEncoder.encode(demoPassword));
+            demoUser.markEmailVerified();
             demoUser = userRepository.save(demoUser);
 
             jdbcTemplate.update(

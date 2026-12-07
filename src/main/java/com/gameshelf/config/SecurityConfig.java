@@ -1,11 +1,10 @@
 package com.gameshelf.config;
 
+import com.gameshelf.repository.AppUserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import java.util.Locale;
-import com.gameshelf.repository.AppUserRepository;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -19,6 +18,9 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+
+import java.time.Clock;
+import java.util.Locale;
 
 @Configuration
 public class SecurityConfig {
@@ -41,6 +43,9 @@ public class SecurityConfig {
                                 "/api/auth/csrf",
                                 "/api/auth/login",
                                 "/api/auth/register",
+                                "/api/auth/verify-email",
+                                "/api/auth/verification/resend",
+                                "/api/auth/legacy-email",
                                 "/api/health"
                         ).permitAll()
                         .requestMatchers("/api/**").authenticated()
@@ -76,6 +81,11 @@ public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
         return Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+    }
+
+    @Bean
+    Clock applicationClock() {
+        return Clock.systemUTC();
     }
 
     @Bean

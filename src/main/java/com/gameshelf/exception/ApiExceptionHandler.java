@@ -1,18 +1,19 @@
 package com.gameshelf.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mail.MailException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -40,16 +41,60 @@ public class ApiExceptionHandler {
         );
     }
 
-    @ExceptionHandler(UsernameAlreadyExistsException.class)
-    public ResponseEntity<ProblemDetail> handleUsernameAlreadyExists(
-            UsernameAlreadyExistsException exception,
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ProblemDetail> handleEmailNotVerified(
+            EmailNotVerifiedException exception,
+            HttpServletRequest request
+    ) {
+        return response(
+                HttpStatus.FORBIDDEN,
+                "Email not verified",
+                exception.getMessage(),
+                "email-not-verified",
+                request
+        );
+    }
+
+    @ExceptionHandler(InvalidVerificationTokenException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidVerificationToken(
+            InvalidVerificationTokenException exception,
+            HttpServletRequest request
+    ) {
+        return response(
+                HttpStatus.BAD_REQUEST,
+                "Invalid verification link",
+                exception.getMessage(),
+                "invalid-verification-link",
+                request
+        );
+    }
+
+    @ExceptionHandler(AccountAlreadyExistsException.class)
+    public ResponseEntity<ProblemDetail> handleAccountAlreadyExists(
+            AccountAlreadyExistsException exception,
             HttpServletRequest request
     ) {
         return response(
                 HttpStatus.CONFLICT,
-                "Username already registered",
+                "Account already exists",
                 exception.getMessage(),
-                "username-already-registered",
+                "account-already-exists",
+                request
+        );
+    }
+
+    @ExceptionHandler(MailException.class)
+    public ResponseEntity<ProblemDetail> handleMailFailure(
+            MailException exception,
+            HttpServletRequest request
+    ) {
+        LOGGER.warn("Email delivery failed while processing {} {}", request.getMethod(),
+                request.getRequestURI());
+        return response(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Email service unavailable",
+                "The email could not be sent. Please try again later.",
+                "email-service-unavailable",
                 request
         );
     }

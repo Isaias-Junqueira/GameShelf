@@ -34,12 +34,20 @@ Resposta esperada:
 GameShelf API is running!
 ```
 
-### Autenticacao para a demonstracao
+### Cadastro e autenticacao
 
-Crie uma conta pela aba **Create account** no Angular. Nomes de usuario aceitam
+Antes do primeiro cadastro local, inicie o Mailpit pela pasta do backend:
+
+```powershell
+docker compose up -d mailpit
+```
+
+O painel local de mensagens fica em `http://localhost:8025`. No Angular, abra
+**Create account** e informe username, e-mail e senha. Nomes de usuario aceitam
 3–30 letras, numeros, `_` e `-`; senhas devem ter 12–72 caracteres. A senha e
-armazenada como hash PBKDF2, e cada conta acessa somente seus proprios jogos e
-estudios. O registro autentica a conta automaticamente.
+armazenada como hash PBKDF2. O cadastro envia um link de confirmacao, valido
+por 24 horas; somente depois de confirma-lo a pessoa consegue entrar. O reenvio
+do link tem intervalo minimo de um minuto por conta.
 
 A conta `demo` continua disponivel. Ao iniciar pelo script, informe a senha do
 PostgreSQL e defina uma senha demo com pelo menos 12 caracteres. Ela fica
@@ -47,9 +55,22 @@ somente na memoria do processo e atualiza a senha da conta demo no banco a cada
 inicializacao. Registros existentes sem proprietario sao atribuidos a `demo`
 durante o bootstrap; nao salve senhas no codigo ou no Git.
 
-Os endpoints `GET /api/auth/csrf`, `POST /api/auth/register`,
-`POST /api/auth/login` e `POST /api/auth/logout` gerenciam o CSRF, o cadastro,
-a sessao e o logout. Os demais endpoints `/api/**` exigem uma sessao autenticada.
+Contas criadas antes da inclusao de e-mail podem informar um endereco na tela
+**Have an older account without email?** (`/recover-account`), usando o username
+e a senha atuais. O sistema envia a confirmacao e conserva a biblioteca. A conta
+`demo` nao precisa de confirmacao.
+
+Para desenvolvimento, o Mailpit recebe as mensagens localmente sem envia-las
+pela internet. Para outro servidor SMTP, configure no ambiente do backend
+`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`,
+`MAIL_SMTP_STARTTLS` e `MAIL_FROM`; ajuste `GAMESHELF_FRONTEND_URL` para o
+endereco publicado do Angular. Nunca coloque credenciais no frontend, em
+`application.properties` ou no Git.
+
+Os endpoints `POST /api/auth/register`, `/api/auth/verify-email`,
+`/api/auth/verification/resend` e `/api/auth/legacy-email` atendem o ciclo de
+confirmacao. Login continua usando `POST /api/auth/login`; os endpoints de
+escrita exigem CSRF e os demais `/api/**` exigem uma sessao autenticada.
 
 ### CRUD de estúdios e jogos
 

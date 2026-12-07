@@ -2,7 +2,7 @@ package com.gameshelf.service;
 
 import com.gameshelf.dto.RegisterRequest;
 import com.gameshelf.entity.AppUser;
-import com.gameshelf.exception.UsernameAlreadyExistsException;
+import com.gameshelf.exception.AccountAlreadyExistsException;
 import com.gameshelf.repository.AppUserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,28 +16,34 @@ public class RegistrationService {
 
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationService emailVerificationService;
 
     public RegistrationService(
             AppUserRepository userRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            EmailVerificationService emailVerificationService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.emailVerificationService = emailVerificationService;
     }
 
     @Transactional
-    public AppUser register(RegisterRequest request) {
+    public void register(RegisterRequest request) {
         String username = request.username().trim().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByUsername(username)) {
-            throw new UsernameAlreadyExistsException(username);
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByUsername(username) || userRepository.existsByEmail(email)) {
+            throw new AccountAlreadyExistsException();
         }
 
+        AppUser user;
         try {
-            return userRepository.saveAndFlush(
-                    new AppUser(username, passwordEncoder.encode(request.password()))
+            user = userRepository.saveAndFlush(
+                    new AppUser(username, email, passwordEncoder.encode(request.password()))
             );
         } catch (DataIntegrityViolationException exception) {
-            throw new UsernameAlreadyExistsException(username);
+            throw new AccountAlreadyExistsException();
         }
+        emailVerificationService.sendInitialVerification(user);
     }
 }
